@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>电工计算器 · Electrician Calculator — 压降/线径/三相功率/电机电流</title>
+<meta name="description" content="免费电工计算器：电压降、线径载流量、三相功率电流、电机额定电流、欧姆定律。Free electrician calculator: voltage drop, wire size, three-phase power, motor current, Ohm's law.">
+<style>
+:root{--bg:#0f1419;--card:#1a222c;--line:#2b3745;--txt:#e8eef4;--mut:#93a4b5;--acc:#ffc400;--ok:#37d67a}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--txt)}
+header{padding:28px 18px 8px;max-width:880px;margin:auto}h1{margin:0;font-size:30px}h1 span{color:var(--acc)}
+.sub{color:var(--mut);line-height:1.6}.lang{float:right;background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:99px;padding:7px 14px;cursor:pointer}
+main{max-width:880px;margin:auto;padding:14px 18px 40px;display:grid;gap:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+h2{margin:0 0 4px;font-size:19px}.why{color:var(--mut);font-size:13px;line-height:1.6;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{font-size:13px;color:var(--mut);display:grid;gap:5px}
+input,select{background:#0d1218;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:11px;font-size:16px;width:100%}
+.out{margin-top:14px;background:#0d1218;border-left:4px solid var(--acc);border-radius:10px;padding:13px 15px;font-size:17px;line-height:1.7;min-height:54px}
+.out b{color:var(--acc);font-size:21px}.warn{color:#ff9f43}footer{max-width:880px;margin:auto;padding:0 18px 34px;color:var(--mut);font-size:13px;line-height:1.7}
+button.copy{margin-top:10px;background:var(--acc);border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer}
+</style></head><body>
+<header><button class="lang" onclick="toggleLang()">EN / 中文</button>
+<h1 data-zh="电工<span>计算器</span>" data-en="Electrician <span>Calculator</span>"></h1>
+<p class="sub" data-zh="现场算压降、线径、三相功率、电机电流——结果带过程说明，手机上直接用，免费。" data-en="Voltage drop, wire size, three-phase power and motor current — with the reasoning shown. Free, works on your phone."></p></header>
+<main id="app"></main>
+<footer data-zh="说明：本站结果为工程估算参考（铜电阻率 0.0175、铝 0.028 Ω·mm²/m，载流量为常见敷设条件参考值），不替代电气设计规范、设备铭牌与持证电工判断。选线还要看敷设方式、环境温度、并行回路与保护配合。Pro 版（批量计算、项目保存、PDF 报告）筹备中。" data-en="Note: results are engineering estimates (copper 0.0175, aluminium 0.028 Ω·mm²/m; ampacity values are common-condition references) and do not replace electrical codes, nameplate data or a licensed electrician's judgement. Pro (batch calc, saved projects, PDF reports) coming soon."></footer>
+<script>
+let lang='zh';
+const T={
+ vd:{zh:'① 电压降计算',en:'① Voltage Drop',wzh:'线越长、电流越大，末端电压掉得越多。压降超过 5% 时电机启动无力、灯闪，先加大线径而不是换设备。',wen:'Longer runs and higher current drop more voltage. Above 5%, motors struggle to start — upsize the cable first.'},
+ ws:{zh:'② 线径 / 载流量选择',en:'② Wire Size / Ampacity',wzh:'按负载电流选铜线截面，留 25% 余量给温度和老化。选小了发热跳闸，选大了浪费钱。',wen:'Pick copper size by load current with 25% headroom for heat and ageing.'},
+ tp:{zh:'③ 三相功率 ↔ 电流',en:'③ Three-Phase Power ↔ Current',wzh:'三相功率 P=√3·U·I·cosφ。功率因数低时，同样的功率要更大的电流，线也要更粗。',wen:'P=√3·U·I·cosφ. Low power factor means more current for the same power.'},
+ mc:{zh:'④ 电机额定电流估算',en:'④ Motor Rated Current',wzh:'铭牌看不清时用功率估算：I=P/(√3·U·cosφ·η)。选热继电器和空开时以铭牌为准，估算只作初选。',wen:'Estimate from kW when the nameplate is unreadable. Use nameplate values for final protection settings.'},
+ ohm:{zh:'⑤ 欧姆定律 / 功率',en:'⑤ Ohm’s Law / Power',wzh:'填任意两项，算出其余两项。查故障时用它反推：电压正常但电流异常，问题多半在负载本身。',wen:'Enter any two values to get the other two. Useful for fault-finding by back-calculation.'}};
+const sizes=[[1.5,16],[2.5,22],[4,30],[6,38],[10,52],[16,70],[25,92],[35,114],[50,138],[70,175],[95,212],[120,246],[150,282],[185,322],[240,380]];
+function f(id){return parseFloat(document.getElementById(id).value)}
+function sec(k,inner){return `<section><h2>${T[k][lang]}</h2><p class="why">${T[k]['w'+lang]}</p>${inner}<div class="out" id="o_${k}"></div><button class="copy" onclick="copyOut('${k}')">${lang=='zh'?'复制结果':'Copy result'}</button></section>`}
+function inp(id,label,val,step){return `<label>${label}<input id="${id}" type="number" step="${step||'any'}" value="${val}" oninput="calc()"></label>`}
+function sel(id,label,opts){return `<label>${label}<select id="${id}" onchange="calc()">${opts.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select></label>`}
+function render(){
+ const zh=lang=='zh';
+ document.querySelectorAll('[data-zh]').forEach(e=>e.innerHTML=e.dataset[lang]);
+ document.getElementById('app').innerHTML=
+ sec('vd',`<div class="grid">${sel('vd_ph',zh?'相制':'Phase',[[1,zh?'单相':'Single'],[3,zh?'三相':'Three']])}${sel('vd_mat',zh?'导体':'Conductor',[[0.0175,zh?'铜':'Copper'],[0.028,zh?'铝':'Aluminium']])}${inp('vd_v',zh?'电压 V':'Voltage V',380)}${inp('vd_i',zh?'电流 A':'Current A',32)}${inp('vd_l',zh?'单程长度 m':'One-way length m',50)}${inp('vd_s',zh?'截面 mm²':'Size mm²',10)}</div>`)+
+ sec('ws',`<div class="grid">${inp('ws_i',zh?'负载电流 A':'Load current A',40)}${inp('ws_m',zh?'余量 %':'Headroom %',25)}</div>`)+
+ sec('tp',`<div class="grid">${inp('tp_p',zh?'功率 kW':'Power kW',15)}${inp('tp_v',zh?'线电压 V':'Line voltage V',380)}${inp('tp_pf',zh?'功率因数 cosφ':'Power factor',0.85)}</div>`)+
+ sec('mc',`<div class="grid">${inp('mc_p',zh?'电机功率 kW':'Motor kW',7.5)}${inp('mc_v',zh?'电压 V':'Voltage V',380)}${inp('mc_pf','cosφ',0.85)}${inp('mc_eff',zh?'效率 η':'Efficiency η',0.9)}</div>`)+
+ sec('ohm',`<div class="grid">${inp('o_v',zh?'电压 V（可空）':'Voltage V (optional)','')}${inp('o_i',zh?'电流 A（可空）':'Current A (optional)','')}${inp('o_r',zh?'电阻 Ω（可空）':'Resistance Ω (optional)','')}${inp('o_p',zh?'功率 W（可空）':'Power W (optional)','')}</div>`);
+ calc();
+}
+function calc(){
+ const zh=lang=='zh',bad=zh?'请填有效数值':'Enter valid numbers';
+ // voltage drop
+ let ph=f('vd_ph'),rho=f('vd_mat'),V=f('vd_v'),I=f('vd_i'),L=f('vd_l'),S=f('vd_s');
+ if([V,I,L,S].every(x=>x>0)){let k=ph==3?Math.sqrt(3):2,d=k*rho*L*I/S,p=d/V*100;
+  o_vd.innerHTML=`${zh?'压降':'Drop'} <b>${d.toFixed(2)} V</b>（${p.toFixed(2)}%），${zh?'末端电压':'end voltage'} <b>${(V-d).toFixed(1)} V</b>${p>5?` <span class="warn">⚠ ${zh?'超过 5%，建议加大一档线径':'over 5% — upsize the cable'}</span>`:''}`;}else o_vd.textContent=bad;
+ // wire size
+ let li=f('ws_i'),m=f('ws_m'); if(li>0&&m>=0){let need=li*(1+m/100),hit=sizes.find(s=>s[1]>=need);
+  o_ws.innerHTML=hit?`${zh?'建议铜线':'Recommended copper'} <b>${hit[0]} mm²</b>（${zh?'参考载流量':'ref. ampacity'} ${hit[1]} A ≥ ${zh?'需求':'need'} ${need.toFixed(1)} A）`:`<span class="warn">${zh?'超出表内范围，需并联或母线方案，按规范设计':'Beyond table — parallel runs/busbar, design per code'}</span>`;}else o_ws.textContent=bad;
+ // three phase
+ let P=f('tp_p'),U=f('tp_v'),pf=f('tp_pf');
+ if(P>0&&U>0&&pf>0&&pf<=1){let i=P*1000/(Math.sqrt(3)*U*pf);o_tp.innerHTML=`${zh?'线电流':'Line current'} <b>${i.toFixed(1)} A</b>（P=√3×${U}×I×${pf}）`;}else o_tp.textContent=bad;
+ // motor
+ let mp=f('mc_p'),mv=f('mc_v'),mpf=f('mc_pf'),eff=f('mc_eff');
+ if(mp>0&&mv>0&&mpf>0&&mpf<=1&&eff>0&&eff<=1){let i=mp*1000/(Math.sqrt(3)*mv*mpf*eff);o_mc.innerHTML=`${zh?'额定电流约':'Rated current ≈'} <b>${i.toFixed(1)} A</b>（${zh?'经验口诀：380V 电机约 2A/kW':'rule of thumb at 380V ≈ 2A/kW'}）`;}else o_mc.textContent=bad;
+ // ohm
+ let v=f('o_v'),i=f('o_i'),r=f('o_r'),p=f('o_p'),n=[v,i,r,p].filter(x=>x>0).length;
+ if(n>=2){if(!(v>0))v=i>0&&r>0?i*r:Math.sqrt(p*r); if(!(i>0))i=v/r>0&&r>0?v/r:p/v; if(!(r>0))r=v/i; if(!(p>0))p=v*i;
+  if([v,i,r,p].every(x=>isFinite(x)&&x>0))o_ohm.innerHTML=`V=<b>${v.toFixed(2)}</b> · I=<b>${i.toFixed(3)} A</b> · R=<b>${r.toFixed(3)} Ω</b> · P=<b>${p.toFixed(1)} W</b>`;else o_ohm.textContent=bad;
+ }else o_ohm.textContent=zh?'填任意两项':'Enter any two values';
+}
+function copyOut(k){navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('o_'+k).innerText)}
+function toggleLang(){lang=lang=='zh'?'en':'zh';document.documentElement.lang=lang=='zh'?'zh-CN':'en';render()}
+render();
+</script></body></html>
