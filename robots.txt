@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://leliu7226-cyber.github.io/electrician-calculator/sitemap.xml
